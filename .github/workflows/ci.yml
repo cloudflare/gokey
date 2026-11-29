@@ -13,14 +13,21 @@ jobs:
     strategy:
       matrix:
         os: [ ubuntu-latest, macos-latest, windows-latest ]
-        go: [ 'stable', 'oldstable' ]
+        # minimum is the version required by go.mod
+        go: [ 'stable', 'minimum' ]
     runs-on: ${{ matrix.os }}
-    name: ${{ matrix.os }} - go${{ matrix.go }}
+    name: ${{ matrix.os }} - go ${{ matrix.go }}
+    env:
+      # Fail instead of silently downloading a newer toolchain.
+      GOTOOLCHAIN: local
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
-          go-version: ${{ matrix.go }}
+          go-version: ${{ matrix.go == 'stable' && 'stable' || '' }}
+          go-version-file: ${{ matrix.go == 'minimum' && 'go.mod' || '' }}
+      - name: Go version
+        run: go version
       - name: Test gofmt
         if: runner.os == 'Linux'
         run: test -z "$(gofmt -l .)"
@@ -46,3 +53,70 @@ jobs:
           [ $(./gokey -r test) == 'X"fZba:0S>' ]
         env:
           GOKEY_ROOT_PASS: hunter2
+
+  openssh-interop:
+    # mldsa44ed25519 needs OpenSSH 10.6 or later, which Homebrew provides.
+    runs-on: macos-latest
+    name: openssh interop
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: 1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: 'stable'
+      - name: Install OpenSSH
+        run: |
+          brew install openssh
+          echo "$(brew --prefix openssh)/bin" >> "$GITHUB_PATH"
+          echo "SSHD=$(brew --prefix openssh)/sbin/sshd" >> "$GITHUB_ENV"
+      - name: Check OpenSSH version
+        run: ssh -V
+      - name: Build gokey
+        run: go build -o "$RUNNER_TEMP/gokey" ./cmd/gokey
+      - name: Generate mldsa44ed25519 key
+        working-directory: ${{ runner.temp }}
+        run: |
+          ./gokey -p hunter2 -t seed -o seed
+          ./gokey -p hunter2 -s seed -r interop -t mldsa44ed25519 -o id
+          ssh-keygen -y -f id > id.pub
+          grep -q '^ssh-mldsa44-ed25519 ' id.pub
+      - name: Sign and verify with ssh-keygen
+        working-directory: ${{ runner.temp }}
+        run: |
+          echo hello > msg
+          ssh-keygen -Y sign -f id -n file msg
+          echo "test $(cat id.pub)" > allowed_signers
+          ssh-keygen -Y verify -f allowed_signers -I test -n file -s msg.sig < msg
+      - name: Log in to sshd
+        working-directory: ${{ runner.temp }}
+        run: |
+          ssh-keygen -q -t ed25519 -N "" -f hostkey
+          cat > sshd_config <<EOF
+          Port 2222
+          ListenAddress 127.0.0.1
+          HostKey $PWD/hostkey
+          AuthorizedKeysFile $PWD/id.pub
+          PubkeyAcceptedAlgorithms ssh-mldsa44-ed25519
+          PasswordAuthentication no
+          KbdInteractiveAuthentication no
+          StrictModes no
+          UsePAM no
+          PidFile $PWD/sshd.pid
+          EOF
+          "$SSHD" -f "$PWD/sshd_config" -E "$PWD/sshd.log"
+          for i in 1 2 3 4 5; do
+            out=$(ssh -F /dev/null -p 2222 -i id \
+              -o IdentitiesOnly=yes -o IdentityAgent=none \
+              -o PubkeyAcceptedAlgorithms=ssh-mldsa44-ed25519 \
+              -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+              -o BatchMode=yes "$(whoami)@127.0.0.1" 'echo login ok') && break
+            sleep 1
+          done
+          kill "$(cat sshd.pid)"
+          [ "$out" = "login ok" ]
+          grep -q 'Accepted publickey .* MLDSA44-ED25519' sshd.log
+      - name: Show sshd log
+        if: failure()
+        working-directory: ${{ runner.temp }}
+        run: cat sshd.log || true

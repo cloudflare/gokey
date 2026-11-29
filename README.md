@@ -42,18 +42,24 @@ gokey -p super-secret-master-password -r example.com
   - `-l <length>` - number of characters in the generated password or number of
   bytes in the generated raw stream (default 10 for "pass" type and 32 for
   "raw" type)
+  - `-f <format>` - output format; if omitted, the default format for the
+  requested output type is used.
 
-Supported password/key types:
-  * `pass` - default, generates a password
-  * `seed` - generates a seed file, which can be used with `-s` option later
-  * `raw` - generates 32 random bytes (can be used as a symmetric key)
-  * `ec256` - generates ECC P-256 private key
-  * `ec384` - generates ECC P-384 private key
-  * `ec521` - generates ECC P-521 private key
-  * `rsa2048` - generates 2048-bit RSA private key
-  * `rsa4096` - generates 4096-bit RSA private key
-  * `x25519` - generates x25519 (also known as curve25519) ECC private key
-  * `ed25519` - generates ed25519 ECC private key
+Supported password/key types and their default output formats:
+
+| Type | Description | Default format |
+|------|-------------|----------------|
+| `pass` | default, generates a password | printable ASCII |
+| `seed` | generates a seed file, which can be used with `-s` option later | binary (encrypted with the master password) |
+| `raw` | generates 32 random bytes (can be used as a symmetric key) | binary |
+| `ec256` | generates ECC P-256 private key | PEM |
+| `ec384` | generates ECC P-384 private key | PEM |
+| `ec521` | generates ECC P-521 private key | PEM |
+| `rsa2048` | generates 2048-bit RSA private key | PEM |
+| `rsa4096` | generates 4096-bit RSA private key | PEM |
+| `x25519` | generates x25519 ECC private key | PEM |
+| `ed25519` | generates ed25519 ECC private key | PEM |
+| `mldsa44ed25519` | generates composite ML-DSA-44 and Ed25519 private key | unencrypted OpenSSH private key |
 
 ### Installation
 

@@ -12,35 +12,44 @@ import (
 	"strings"
 
 	"github.com/cloudflare/gokey"
+	"github.com/cloudflare/gokey/sshkey"
 	"golang.org/x/term"
 )
 
 var (
-	pass, passFile, keyType, seedPath, realm, output string
-	unsafe                                           bool
-	seedSkipCount, length                            int
+	pass, passFile, keyType, format, seedPath, realm, output string
+	unsafe                                                   bool
+	seedSkipCount, length                                    int
 )
 
 func initFlags() {
 	flag.StringVar(&pass, "p", "", "master password (if not specified, will be asked interactively)")
 	flag.StringVar(&passFile, "P", "", "master password file (if not specified, will be asked interactively)")
-	flag.StringVar(&keyType, "t", "pass", "output type (can be pass, seed, raw, ec256, ec384, ec521, rsa2048, rsa4096, x25519, ed25519)")
+	flag.StringVar(&keyType, "t", "pass", "output type (can be pass, seed, raw, ec256, ec384, ec521, rsa2048, rsa4096, x25519, ed25519, mldsa44ed25519)")
 	flag.StringVar(&seedPath, "s", "", "path to master seed file (optional)")
 	flag.IntVar(&seedSkipCount, "skip", 0, "number of bytes to skip from master seed file (default 0)")
 	flag.StringVar(&realm, "r", "", "password/key realm (most probably purpose of the password/key)")
 	flag.StringVar(&output, "o", "", "output path to store generated key/password (default stdout)")
 	flag.BoolVar(&unsafe, "u", false, "UNSAFE: allow key generation without a seed")
+	flag.StringVar(&format, "f", "", "output format (default depends on the output type; mldsa44ed25519 supports ssh)")
 	flag.IntVar(&length, "l", 10, `number of characters in the generated password or number of bytes in the generated raw stream (default 10 for "pass" type and 32 for "raw" type)`)
 }
 
 var keyTypes = map[string]gokey.KeyType{
-	"ec256":   gokey.EC256,
-	"ec384":   gokey.EC384,
-	"ec521":   gokey.EC521,
-	"rsa2048": gokey.RSA2048,
-	"rsa4096": gokey.RSA4096,
-	"x25519":  gokey.X25519,
-	"ed25519": gokey.ED25519,
+	"ec256":          gokey.EC256,
+	"ec384":          gokey.EC384,
+	"ec521":          gokey.EC521,
+	"rsa2048":        gokey.RSA2048,
+	"rsa4096":        gokey.RSA4096,
+	"x25519":         gokey.X25519,
+	"ed25519":        gokey.ED25519,
+	"mldsa44ed25519": gokey.MLDSA44ED25519,
+}
+
+// keyFormats maps output types to their default output format, for output
+// types whose format can be named with -f.
+var keyFormats = map[string]string{
+	"mldsa44ed25519": "ssh",
 }
 
 func genSeed(w io.Writer) {
@@ -73,7 +82,11 @@ func genKey(seed []byte, w io.Writer) {
 		log.Fatalln(err)
 	}
 
-	err = gokey.EncodeToPem(key, w)
+	if keyFormats[keyType] == "ssh" {
+		err = sshkey.EncodeToOpenSSH(key, w)
+	} else {
+		err = gokey.EncodeToPem(key, w)
+	}
 	if err != nil {
 		log.Fatalln(err)
 	}
@@ -110,6 +123,10 @@ func logFatal(format string, args ...interface{}) {
 func Main() {
 	initFlags()
 	flag.Parse()
+
+	if format != "" && format != keyFormats[keyType] {
+		logFatal("output type %v does not support format %q", keyType, format)
+	}
 
 	var err error
 	if pass == "" && passFile != "" {
