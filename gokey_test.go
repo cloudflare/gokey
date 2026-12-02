@@ -10,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/cloudflare/gokey/mldsa"
+	"github.com/cloudflare/gokey/sshkey"
 	"golang.org/x/crypto/ed25519"
 )
 
@@ -85,7 +87,12 @@ func TestGetPass(t *testing.T) {
 func keyToBytes(key crypto.PrivateKey, t *testing.T) []byte {
 	buf := bytes.NewBuffer(nil)
 
-	err := EncodeToPem(key, buf)
+	var err error
+	if _, ok := key.(*mldsa.MLDSA44Ed25519PrivateKey); ok {
+		err = sshkey.EncodeToOpenSSH(key, buf)
+	} else {
+		err = EncodeToPem(key, buf)
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -169,6 +176,7 @@ func TestGetKey(t *testing.T) {
 		RSA4096,
 		X25519,
 		ED25519,
+		MLDSA44ED25519,
 	} {
 		t.Run(kt.String(), func(t *testing.T) {
 			testGetKeyType(kt, t)

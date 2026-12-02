@@ -70,10 +70,17 @@ operation* below)
     * *rsa4096* - generates 4096-bit RSA private key
     * *x25519* - generates x25519 (also known as curve25519) ECC private key
     * *ed25519* - generates ed25519 ECC private key
+    * *mldsa44ed25519* - generates a composite ML-DSA-44 and Ed25519 private key in OpenSSH format
 
 **-l** *length*
 :   number of characters in the generated password or number of bytes in the
 generated raw stream (default 10 for "pass" type and 32 for "raw" type)
+
+**-f** *format*
+:   output format; if omitted, the default format for the requested output type
+is used. Supported formats:
+
+    * *ssh* - OpenSSH private key format, the default for *mldsa44ed25519*
 
 # MODES OF OPERATION
 

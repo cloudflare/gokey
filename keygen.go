@@ -9,6 +9,7 @@ import (
 	"unicode"
 
 	deterministicEcdsaKeygen "github.com/cloudflare/gokey/ecdsa"
+	deterministicMldsaKeygen "github.com/cloudflare/gokey/mldsa"
 	deterministicRsaKeygen "github.com/cloudflare/gokey/rsa"
 	"golang.org/x/crypto/ed25519"
 )
@@ -23,6 +24,7 @@ const (
 	RSA4096
 	X25519
 	ED25519
+	MLDSA44ED25519
 )
 
 //go:generate stringer -type KeyType
@@ -215,6 +217,8 @@ func (keygen *KeyGen) GenerateKey(kt KeyType) (crypto.PrivateKey, error) {
 		return keygen.generateRsa(kt)
 	case X25519, ED25519:
 		return keygen.generate25519(kt)
+	case MLDSA44ED25519:
+		return deterministicMldsaKeygen.GenerateMLDSA44Ed25519Key(keygen.Rng)
 	}
 
 	return nil, errors.New("invalid key type requested")

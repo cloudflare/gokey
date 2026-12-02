@@ -15,15 +15,17 @@ func _() {
 	_ = x[RSA4096-4]
 	_ = x[X25519-5]
 	_ = x[ED25519-6]
+	_ = x[MLDSA44ED25519-7]
 }
 
-const _KeyType_name = "EC256EC384EC521RSA2048RSA4096X25519ED25519"
+const _KeyType_name = "EC256EC384EC521RSA2048RSA4096X25519ED25519MLDSA44ED25519"
 
-var _KeyType_index = [...]uint8{0, 5, 10, 15, 22, 29, 35, 42}
+var _KeyType_index = [...]uint8{0, 5, 10, 15, 22, 29, 35, 42, 56}
 
 func (i KeyType) String() string {
-	if i < 0 || i >= KeyType(len(_KeyType_index)-1) {
+	idx := int(i) - 0
+	if i < 0 || idx >= len(_KeyType_index)-1 {
 		return "KeyType(" + strconv.FormatInt(int64(i), 10) + ")"
 	}
-	return _KeyType_name[_KeyType_index[i]:_KeyType_index[i+1]]
+	return _KeyType_name[_KeyType_index[idx]:_KeyType_index[idx+1]]
 }
