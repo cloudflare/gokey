@@ -5,6 +5,7 @@ import (
 	"crypto/cipher"
 	"crypto/rand"
 	"crypto/sha256"
+	"errors"
 	"io"
 
 	"golang.org/x/crypto/hkdf"
@@ -87,8 +88,16 @@ func GenerateEncryptedKeySeed(password string) ([]byte, error) {
 	return seed, nil
 }
 
+const (
+	seedNonceLength = 12
+	seedTagLength   = 16
+)
+
 func unwrapSeed(password string, seed []byte) ([]byte, error) {
-	masterkey := passKey(password, string(seed[:12]))
+	if len(seed) < seedNonceLength+seedTagLength {
+		return nil, errors.New("seed is too short")
+	}
+	masterkey := passKey(password, string(seed[:seedNonceLength]))
 
 	aes, err := aes.NewCipher(masterkey)
 	if err != nil {
