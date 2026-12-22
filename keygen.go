@@ -49,6 +49,17 @@ func (spec *PasswordSpec) Valid() bool {
 		}
 	}
 
+	// GeneratePassword retries until a password matches, so reject the specs
+	// that no combination of chars can match
+	specialAvailable := spec.AllowedSpecial == "" || strings.ContainsAny(chars, spec.AllowedSpecial)
+	if spec.Special > 0 && !specialAvailable {
+		return false
+	}
+
+	if spec.Length > 0 && spec.Upper == 0 && spec.Lower == 0 && spec.Digits == 0 && (spec.Special == 0 || !specialAvailable) {
+		return false
+	}
+
 	return spec.Length >= spec.Upper+spec.Lower+spec.Digits+spec.Special
 }
 
